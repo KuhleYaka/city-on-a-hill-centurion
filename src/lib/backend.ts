@@ -17,7 +17,7 @@ export interface Backend {
   listen(f: (c: Change) => void, online: () => void): () => void
 }
 export class BackendError extends Error { constructor(message: string, public offline: boolean, public code = '') { super(message) } }
-const PEOPLE = 'id,code,first_name,last_name,phone,email,area,age_band,household,status,stage,first_visit,joined_on,source,group_name,guardian,consent,last_contacted'
+const PEOPLE = 'id,first_name,last_name,phone,email,area,age_band,household,status,stage,first_visit,joined_on,source,group_name,guardian,consent,last_contacted'
 const SERVICES = 'id,name,type,service_date,start_time,venue,is_open,extra_count'
 
 export function supabaseBackend(db: SupabaseClient): Backend {
@@ -61,4 +61,7 @@ export function supabaseBackend(db: SupabaseClient): Backend {
   }
 }
 const ok = async () => {}
-export const sampleBackend = (data: () => Snapshot): Backend => ({ load: async () => data(), insertPeople: ok, updatePerson: ok, deletePerson: ok, insertService: ok, updateService: ok, adjustExtra: ok, addCheckins: ok, removeCheckin: ok, addNote: ok, listen: () => () => {} })
+export const sampleBackend = (data: () => Snapshot): Backend => ({ load: async () => data(), insertPeople: ok, updatePerson: ok, deletePerson: ok, insertService: ok, updateService: ok, adjustExtra: ok, addCheckins: ok, removeCheckin: ok, addNote: ok,
+  // The welcome form, open in another tab of the same browser, shows up here like a real arrival.
+  listen: f => { const c = new BroadcastChannel(SAMPLE_CHANNEL); c.onmessage = e => { for (const x of e.data as Change[]) f(x) }; return () => c.close() } })
+export const SAMPLE_CHANNEL = 'coh-sample'

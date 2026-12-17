@@ -1,4 +1,3 @@
-import { newCode } from './codes'
 import { AGES, STATUS, fullName, type Person, type Status } from './types'
 import type { PersonRow } from './analytics'
 
@@ -46,7 +45,7 @@ export function readPeople(text: string, existing: Person[]) {
     const v: Partial<Record<keyof Person, string>> = {}; keys.forEach((k, i) => { if (k) v[k] = (r[i] ?? '').trim() })
     if (!v.first_name || !v.last_name) { skipped++; continue }
     const p: Person = {
-      id: crypto.randomUUID(), code: newCode(), first_name: v.first_name.slice(0, 100), last_name: v.last_name.slice(0, 100), phone: (v.phone ?? '').slice(0, 40), email: (v.email ?? '').slice(0, 200),
+      id: crypto.randomUUID(), first_name: v.first_name.slice(0, 100), last_name: v.last_name.slice(0, 100), phone: (v.phone ?? '').slice(0, 40), email: (v.email ?? '').slice(0, 200),
       area: (v.area ?? '').slice(0, 120), age_band: readAge(v.age_band ?? ''), household: (v.household ?? '').slice(0, 120), status: (Object.keys(STATUS).find(k => k === v.status?.toLowerCase()) ?? 'visitor') as Status,
       stage: 'done', first_visit: readDate(v.first_visit ?? ''), joined_on: readDate(v.joined_on ?? ''), source: (v.source ?? '').slice(0, 120), group_name: (v.group_name ?? '').slice(0, 120), guardian: (v.guardian ?? '').slice(0, 200), consent: /^(y|yes|true|1)$/i.test(v.consent ?? ''), last_contacted: null,
     }
@@ -59,5 +58,5 @@ export function readPeople(text: string, existing: Person[]) {
 const cell = (v: unknown) => { let s = String(v ?? ''); if (/^[=@\t\r]|^[+-](?![\d\s])/.test(s)) s = "'" + s; return /[",;\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 export function writePeople(rows: PersonRow[]) {
   const age = Object.fromEntries(AGES)
-  return '﻿' + [[...COLUMNS.map(c => c[0]), 'Code', 'Visits in the last year', 'Last seen'].join(','), ...rows.map(({ p, visits, seen }) => [...COLUMNS.map(([, k]) => k === 'consent' ? (p.consent ? 'Yes' : 'No') : k === 'status' ? STATUS[p.status] : k === 'age_band' ? age[p.age_band] ?? '' : p[k]), 'COH-' + p.code, visits, seen].map(cell).join(','))].join('\r\n')
+  return '﻿' + [[...COLUMNS.map(c => c[0]), 'Visits in the last year', 'Last seen'].join(','), ...rows.map(({ p, visits, seen }) => [...COLUMNS.map(([, k]) => k === 'consent' ? (p.consent ? 'Yes' : 'No') : k === 'status' ? STATUS[p.status] : k === 'age_band' ? age[p.age_band] ?? '' : p[k]), visits, seen].map(cell).join(','))].join('\r\n')
 }

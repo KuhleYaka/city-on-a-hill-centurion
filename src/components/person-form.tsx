@@ -1,17 +1,16 @@
 'use client'
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { newCode } from '@/lib/codes'
 import { today } from '@/lib/dates'
 import { AGES, SOURCES, STATUS, isMinor, type Person } from '@/lib/types'
 import { useData } from './data'
 import { Modal } from './ui'
 const Field = ({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) => <label className={`field ${wide ? 'wide' : ''}`}>{label}{children}</label>
-const BLANK = { first_name: '', last_name: '', phone: '', email: '', area: '', age_band: '', household: '', status: 'visitor', stage: 'new', first_visit: null, joined_on: null, source: '', group_name: '', guardian: '', consent: false, last_contacted: null } satisfies Omit<Person, 'id' | 'code'>
+const BLANK = { first_name: '', last_name: '', phone: '', email: '', area: '', age_band: '', household: '', status: 'visitor', stage: 'new', first_visit: null, joined_on: null, source: '', group_name: '', guardian: '', consent: false, last_contacted: null } satisfies Omit<Person, 'id'>
 
 /** With `service`, registers a first-time visitor and checks them in. */
 export function PersonForm({ person, service, typed = '', onClose, onSaved }: { person?: Person; service?: { id: string; date: string }; typed?: string; onClose(): void; onSaved?(p: Person): void }) {
   const d = useData(), cap = (s = '') => s.replace(/^./, c => c.toUpperCase()), [a, ...b] = /\d/.test(typed) ? [''] : typed.trim().split(/\s+/)
-  const [f, setF] = useState<Omit<Person, 'id' | 'code'>>(() => person ?? { ...BLANK, first_name: cap(a), last_name: cap(b.join(' ')) }), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const [f, setF] = useState<Omit<Person, 'id'>>(() => person ?? { ...BLANK, first_name: cap(a), last_name: cap(b.join(' ')) }), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF(x => ({ ...x, [k]: v }))
   const known = useMemo(() => { const u = (k: 'area' | 'group_name' | 'household') => [...new Set(d.snap.people.map(p => p[k]).filter(Boolean))].sort(); return { area: u('area'), group: u('group_name'), house: u('household') } }, [d.snap.people])
   async function submit(e: FormEvent) {
@@ -24,7 +23,7 @@ export function PersonForm({ person, service, typed = '', onClose, onSaved }: { 
     setBusy(true)
     if (person) { if (await d.editPerson(person.id, v)) { d.toast('Saved'); onClose() } }
     else {
-      const p: Person = { ...v, id: crypto.randomUUID(), code: newCode(), first_visit: service ? service.date : v.first_visit }
+      const p: Person = { ...v, id: crypto.randomUUID(), first_visit: service ? service.date : v.first_visit }
       if (await d.addPeople([p])) { if (service) d.checkIn(service.id, [p.id]); else d.toast(`${p.first_name} added`); onSaved?.(p); onClose() }
     }
     setBusy(false)

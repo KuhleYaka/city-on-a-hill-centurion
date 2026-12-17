@@ -4,7 +4,7 @@ export type ServiceType = 'sunday' | 'midweek' | 'event'
 export type Role = 'admin' | 'leader'
 
 export interface Person {
-  id: string; code: string; first_name: string; last_name: string; phone: string; email: string
+  id: string; first_name: string; last_name: string; phone: string; email: string
   area: string; age_band: string; household: string; status: Status; stage: Stage
   first_visit: string | null; joined_on: string | null; source: string; group_name: string
   guardian: string; consent: boolean; last_contacted: string | null

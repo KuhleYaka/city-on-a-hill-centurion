@@ -5,7 +5,7 @@ import { mean, percent, type ServiceStats } from '@/lib/analytics'
 
 interface Hit { x: number; w: number; tip: string }
 const stepFor = (m: number) => [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(s => m / s <= 4.2) ?? 2000
-const tipFor = (s: ServiceStats, extra = '') => `${long(s.service_date)}\n${s.total} people\nMembers ${s.members}\nRegulars and returning ${s.returning}\nFirst-time ${s.firstTime}${s.extra_count ? `\nNot scanned ${s.extra_count}` : ''}${extra}`
+const tipFor = (s: ServiceStats, extra = '') => `${long(s.service_date)}\n${s.total} people\nMembers ${s.members}\nReturning visitors ${s.returning}\nFirst-time ${s.firstTime}${extra}`
 const bar = (x: number, y: number, w: number, h: number, r: number) => { const q = Math.min(r, h, w / 2); return h <= 0 ? '' : `M${x} ${y + h}V${y + q}q0-${q} ${q}-${q}h${w - 2 * q}q${q} 0 ${q} ${q}V${y + h}z` }
 
 /** Draws at the size it is given. Hover, tap or use the arrow keys to read a value. */
@@ -27,7 +27,7 @@ const Hatch = ({ id }: { id: string }) => <defs><pattern id={id} width="7" heigh
 export function Pills({ list }: { list: ServiceStats[] }) {
   return <Plot height={236} label="Attendance each Sunday" draw={(W, H) => {
     const base = H - 28, top = 26, w = W / list.length, bw = Math.min(64, w - (w > 30 ? 12 : 3)), max = Math.max(10, ...list.map(s => s.total)), X = (i: number) => i * w + (w - bw) / 2, skip = Math.ceil(50 / w)
-    return { hits: list.map((s, i) => ({ x: i * w, w, tip: tipFor(s) })), body: <><Hatch id="hatch" />{list.map((s, i) => { const h = Math.max(bw, (base - top) * s.total / max), y0 = base - h; let y = base; return <g key={s.id}><clipPath id={`pill-${i}`}><rect x={X(i)} y={y0} width={bw} height={h} rx={Math.min(bw / 2, 24)} /></clipPath><g clipPath={`url(#pill-${i})`}>{([[s.members, 'members'], [s.returning, 'returning'], [s.firstTime, 'first'], [s.extra_count, 'extra']] as const).filter(p => p[0]).map(([v, c]) => { const k = h * v / s.total; y -= k; return <rect key={c} className={c} x={X(i)} y={y} width={bw} height={k + .6} /> })}</g>{(w > 34 || i === list.length - 1) && <text className="strong" x={w > 34 ? X(i) + bw / 2 : X(i) + bw} y={y0 - 8} textAnchor={w > 34 ? 'middle' : 'end'}>{s.total}</text>}{(list.length - 1 - i) % skip === 0 && <text x={w < 34 && i === list.length - 1 ? X(i) + bw : X(i) + bw / 2} y={H - 6} textAnchor={i === list.length - 1 && w < 34 ? 'end' : 'middle'}>{short(s.service_date)}</text>}</g> })}</> }
+    return { hits: list.map((s, i) => ({ x: i * w, w, tip: tipFor(s) })), body: <>{list.map((s, i) => { const h = Math.max(bw, (base - top) * s.total / max), y0 = base - h; let y = base; return <g key={s.id}><clipPath id={`pill-${i}`}><rect x={X(i)} y={y0} width={bw} height={h} rx={Math.min(bw / 2, 24)} /></clipPath><g clipPath={`url(#pill-${i})`}>{([[s.members, 'members'], [s.returning, 'returning'], [s.firstTime, 'first']] as const).filter(p => p[0]).map(([v, c]) => { const k = h * v / s.total; y -= k; return <rect key={c} className={c} x={X(i)} y={y} width={bw} height={k + .6} /> })}</g>{(w > 34 || i === list.length - 1) && <text className="strong" x={w > 34 ? X(i) + bw / 2 : X(i) + bw} y={y0 - 8} textAnchor={w > 34 ? 'middle' : 'end'}>{s.total}</text>}{(list.length - 1 - i) % skip === 0 && <text x={w < 34 && i === list.length - 1 ? X(i) + bw : X(i) + bw / 2} y={H - 6} textAnchor={i === list.length - 1 && w < 34 ? 'end' : 'middle'}>{short(s.service_date)}</text>}</g> })}</> }
   }} />
 }
 /** Half ring for parts of one group. */

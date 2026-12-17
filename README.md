@@ -2,6 +2,15 @@
 
 Check-in, people, follow-up and growth analytics for the Centurion congregation. Built with Next.js, TypeScript and Supabase.
 
+## On a Sunday
+
+1. A leader opens the service on the **Check-in** page.
+2. Visitors and first-time comers scan the welcome QR code with their own phone and fill in a short form. Put it on the screen, or print the poster. The code never changes, so one poster works every week.
+3. Members and regulars scan nothing. Someone counts them and types the number under **Members in the room**.
+4. Finish the service when everyone is in.
+
+A visitor without a phone can be added by hand on the same page.
+
 ## Try it
 
 Needs Node.js 22 or newer.
@@ -38,7 +47,7 @@ After that, invite everyone else from the **Team** page.
 
 ## Put it online
 
-Any host that runs Next.js works. Set the four variables from `.env.example` **before** building, because the two public ones are fixed into the build. Phones only allow the camera on `https` addresses.
+Any host that runs Next.js works. Set the variables from `.env.example` **before** building, because the two public ones are fixed into the build.
 
 To install it on a phone, open the site and choose **Add to Home Screen**.
 
@@ -46,7 +55,7 @@ To install it on a phone, open the site and choose **Add to Home Screen**.
 
 | | Leader | Admin |
 |---|---|---|
-| Open services, check people in | Yes | Yes |
+| Open services, count members, check visitors in | Yes | Yes |
 | Add, edit, import and export people | Yes | Yes |
 | Follow up and write notes | Yes | Yes |
 | Invite, remove and change roles | | Yes |
@@ -60,8 +69,11 @@ These rules are enforced by the database (row-level security), not only by the s
 - `src/lib/analytics.ts` holds every calculation. `src/lib/backend.ts` is the only file that talks to the Supabase tables from the browser.
 - The last 400 days of services are loaded, so visit counts mean visits in that time.
 - A check-in made without a connection waits on that device and is sent when it returns. Other changes need a connection.
-- Someone is **missing** when they came to at least 3 of 10 Sundays and then missed the last 3. Marking them as contacted hides them for two weeks.
-- A visitor becomes a **regular** on their fourth visit. Members are set by hand.
+- A contacted visitor is **not back yet** when they have missed the last three Sundays. Marking them as done hides them for two weeks.
+- Members and regulars are counted, not named, so the app cannot say which member was absent.
+- `/welcome` is the only public page. It can add a visitor to a service that is open today, and it cannot read anything.
+- A returning visitor is recognised by first name and cell number.
+- A visitor becomes a **regular** on their fourth scan, and then joins the headcount. Members are set by hand.
 - Deleting a person removes their details, notes and attendance. Service totals stay the same.
 
 ## Check the code

@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { searchPeople } from '@/lib/codes'
+import { searchPeople } from '@/lib/search'
 import { fullName } from '@/lib/types'
 import { useData } from './data'
 import { PersonPanel } from './person-panel'

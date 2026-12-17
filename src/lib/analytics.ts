@@ -3,7 +3,7 @@ import type { Person, Service, ServiceType, Snapshot } from './types'
 
 export interface ServiceStats extends Service { ids: string[]; set: Set<string>; members: number; firstTime: number; returning: number; total: number }
 export interface PersonRow { p: Person; visits: number; seen: string }
-export interface Away { p: Person; seen: string; came: number; of: number }
+export interface Away { p: Person; seen: string; visits: number }
 export interface Index {
   services: ServiceStats[]; sundays: ServiceStats[]; rows: PersonRow[]; attended: Map<string, ServiceStats[]>
   away: Away[]; awayIds: Set<string>; pipeline: PersonRow[]; toContact: PersonRow[]; today: string
@@ -23,20 +23,18 @@ export function buildIndex(s: Snapshot, today: string): Index {
       if (p.status === 'member' && (!p.joined_on || p.joined_on <= x.service_date)) members++
       else if (p.first_visit === x.service_date) firstTime++
     }
-    return { ...x, ids, set: new Set(ids), members, firstTime, returning: ids.length - members - firstTime, total: ids.length + x.extra_count }
+    // Members do not scan. They are counted in the room.
+    return { ...x, ids, set: new Set(ids), members: members + x.extra_count, firstTime, returning: ids.length - members - firstTime, total: ids.length + x.extra_count }
   })
   const attended = new Map<string, ServiceStats[]>()
   for (const x of services) for (const id of x.ids) { const a = attended.get(id); if (a) a.push(x); else attended.set(id, [x]) }
   // Only finished Sundays count, so this morning's half-full service never looks like a drop.
   const sundays = services.filter(x => x.type === 'sunday' && !x.is_open && x.service_date <= today)
   const rows = s.people.map(p => { const a = attended.get(p.id) ?? []; return { p, visits: a.length, seen: a.at(-1)?.service_date ?? '' } })
-  const last3 = sundays.slice(-3), before = sundays.slice(-13, -3)
-  const away: Away[] = last3.length < 3 ? [] : rows.flatMap(({ p, seen }) => {
-    const came = before.filter(x => x.set.has(p.id)).length
-    if (came < 3 || seen >= last3[0].service_date) return []
-    if (p.last_contacted && daysBetween(p.last_contacted, today) < 14) return []
-    return [{ p, seen, came, of: before.length }]
-  }).sort((a, b) => b.came - a.came || a.seen.localeCompare(b.seen))
+  // Only visitors scan, so only they can be seen to stay away.
+  const since = sundays.at(-3)?.service_date
+  const away: Away[] = !since ? [] : rows.filter(({ p, seen }) => p.status === 'visitor' && (p.stage === 'contacted' || p.stage === 'group') && seen && seen < since
+    && daysBetween(p.first_visit ?? seen, today) <= 120 && !(p.last_contacted && daysBetween(p.last_contacted, today) < 14)).sort((a, b) => b.seen.localeCompare(a.seen))
   const pipeline = rows.filter(({ p }) => p.status !== 'member' && p.first_visit && daysBetween(p.first_visit, today) <= 120)
     .sort((a, b) => b.p.first_visit!.localeCompare(a.p.first_visit!))
   return { services, sundays, rows, attended, away, awayIds: new Set(away.map(a => a.p.id)), pipeline, toContact: pipeline.filter(x => x.p.stage === 'new'), today }
@@ -58,7 +56,7 @@ export function overview(ix: Index) {
   }
 }
 
-export interface Cohort { month: string; size: number; back: number | null; four: number | null; eight: number | null; member: number | null }
+export interface Cohort { month: string; size: number; back: number | null; four: number | null; member: number | null }
 /** Each column is only filled once everyone in that month has had the time to reach it. */
 export function cohorts(ix: Index, months = 8): Cohort[] {
   return lastMonths(ix.today, months).flatMap(month => {
@@ -68,7 +66,7 @@ export function cohorts(ix: Index, months = 8): Cohort[] {
     const share = (need: number, f: (r: PersonRow) => boolean) => age >= need ? percent(g.filter(f).length, g.length) : null
     return [{
       month, size: g.length, back: share(28, r => cameBack(ix, r.p, 28)), four: share(42, r => r.visits >= 4),
-      eight: share(70, r => ix.attended.get(r.p.id)!.some(x => daysBetween(r.p.first_visit!, x.service_date) >= 56)), member: share(84, r => r.p.status === 'member'),
+      member: share(84, r => r.p.status === 'member'),
     }]
   })
 }

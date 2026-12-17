@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { SAMPLE, SUPABASE_KEY, SUPABASE_URL } from './lib/env'
 
-const OPEN = ['/login', '/auth/']
+const OPEN = ['/login', '/auth/', '/welcome']
 
 export async function proxy(request: NextRequest) {
   if (SAMPLE) return NextResponse.next()

@@ -18,7 +18,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/0001_init.sql', 'utf8'))
   await db.exec(`insert into auth.users values ('${ADMIN}'),('${LEADER}'),('${STRANGER}');
     insert into staff values ('${ADMIN}','Ada Admin','a@x.test','admin'),('${LEADER}','Leo Leader','l@x.test','leader');
-    insert into people(id,code,first_name,last_name) values ('${P}','ABCDEFG','Thandi','Test');
+    insert into people(id,first_name,last_name) values ('${P}','Thandi','Test');
     insert into services(id,name,service_date) select ('20000000-0000-0000-0000-00000000000'||n)::uuid,'Sunday',date '2026-11-01'+7*n from generate_series(1,5) n;`)
 })
 test('signed-out visitors and logins without a staff row see nothing', async () => {
@@ -26,7 +26,7 @@ test('signed-out visitors and logins without a staff row see nothing', async () 
     await expect(as(null, `select * from ${t}`)).rejects.toThrow(/permission denied/)
     expect(await as(STRANGER, `select * from ${t}`)).toEqual([])
   }
-  await expect(as(STRANGER, `insert into people(code,first_name,last_name) values ('HIJKLMN','A','B')`)).rejects.toThrow(/row-level security/)
+  await expect(as(STRANGER, `insert into people(first_name,last_name) values ('A','B')`)).rejects.toThrow(/row-level security/)
 })
 test('a stranger cannot make themselves staff, and a leader cannot become an admin', async () => {
   await expect(as(STRANGER, `insert into staff values ('${STRANGER}','S','s@x.test','admin')`)).rejects.toThrow(/permission denied/)
@@ -42,10 +42,14 @@ test('check-ins set the first visit, ignore a second scan and promote after four
   await scan(2); await scan(3); await scan(4)
   expect(await row()).toEqual({ d: '2026-11-08', status: 'regular', n: 4 })
 })
+test('a leader can add a person with a phone number', async () => {
+  expect((await as(LEADER, `insert into people(first_name,last_name,phone) values ('Phone','Test','082 555 0111') returning id`)).length).toBe(1)
+  await db.exec(`delete from people where last_name='Test' and first_name='Phone'`)
+})
 test('notes are signed by the account that wrote them', async () => {
   expect(await as(LEADER, `insert into notes(person_id,body,author_id,author_name) values ('${P}','Called','${ADMIN}','Ada Admin') returning author_name,author_id`)).toEqual([{ author_name: 'Leo Leader', author_id: LEADER }])
 })
-test('the uncounted total never goes below zero', async () => {
+test('the headcount never goes below zero', async () => {
   const f = (d: number) => as<{ adjust_extra: number }>(LEADER, `select adjust_extra('20000000-0000-0000-0000-000000000005',${d})`)
   expect((await f(2))[0].adjust_extra).toBe(2); expect((await f(-9))[0].adjust_extra).toBe(0)
 })
@@ -58,4 +62,24 @@ test('only an admin deletes a person, and past totals stay the same', async () =
 test('the last admin cannot be removed or demoted', async () => {
   await expect(as(ADMIN, `delete from staff where user_id='${ADMIN}'`)).rejects.toThrow(/at least one admin/)
   await expect(as(ADMIN, `update staff set role='leader' where user_id='${ADMIN}'`)).rejects.toThrow(/at least one admin/)
+})
+
+test('the public welcome form can only add a visitor to a service that is open today', async () => {
+  const send = async (who: string | null, args: string) => (await as<{ r: string }>(who, `select register_visitor(${args}) r`))[0].r
+  const lerato = "'Lerato','New','082 555 0101',true,'18-29'"
+  expect(await send(null, lerato)).toBe('closed')
+  await db.exec(`insert into services(id,name,service_date) values ('20000000-0000-0000-0000-0000000000aa','Today',(now() at time zone 'Africa/Johannesburg')::date)`)
+  expect(await send(null, "'Lerato','New','082 555 0101',false")).toBe('invalid')
+  expect(await send(null, "'Kid','New','082 555 0101',true,'child'")).toBe('invalid')
+  expect(await send(null, "'Lerato','New','12',true")).toBe('invalid')
+  expect(await send(null, lerato)).toBe('ok')
+  // The same phone written another way is the same person, and a shared phone can bring a child.
+  expect(await send(null, "'lerato ','New','+27825550101',true")).toBe('ok')
+  expect(await send(null, "'Kid','New','082 555 0101',true,'child','Lerato New'")).toBe('ok')
+  const here = () => as(LEADER, `select first_name,status,p.first_visit=s.service_date first from people p join checkins c on c.person_id=p.id join services s on s.id=c.service_id where s.name='Today' order by 1`)
+  expect(await here()).toEqual([{ first_name: 'Kid', status: 'visitor', first: true }, { first_name: 'Lerato', status: 'visitor', first: true }])
+  // A member who scans gets the same answer but is not counted twice.
+  await db.exec(`insert into people(first_name,last_name,phone,status) values ('Mem','Ber','0825550199','member')`)
+  expect(await send(null, "'Mem','Ber','0825550199',true")).toBe('ok'); expect((await here()).length).toBe(2)
+  await expect(as(null, 'select * from people')).rejects.toThrow(/permission denied/)
 })

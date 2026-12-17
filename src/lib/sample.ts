@@ -12,8 +12,8 @@ export function sampleData(t = now()): Snapshot {
   let left = 0, surname = '', house = '', area = ''
   const add = (status: Status, first: string, chance: number, week = -1) => {
     if (left <= 0) { surname = pick(L); left = 1 + Math.floor(r() * 3.4); house = `${surname} ${100 + sim.length}`; area = pick(A) } left--
-    const n = sim.length + 1, a = r(), code = 'S' + String(n).padStart(6, '2').replace(/[01]/g, '7') + 'ABCDEFGHJKMNPQRSTUVWXYZ'[n % 23]
-    const p: Person = { id: `sample-${n}`, code: code + 'ABCDEFGHJK'[Math.floor(n / 23) % 10], first_name: pick(F), last_name: surname, phone: `000 ${String(1000 + n * 7).slice(-3)} ${String(10000 + n * 37).slice(-4)}`, email: '', area, age_band: AGES[a < .2 ? 0 : a < .29 ? 1 : a < .52 ? 2 : a < .83 ? 3 : 4][0], household: house, status, stage: 'done', first_visit: first, joined_on: null, source: pick([SOURCES[0], SOURCES[0], SOURCES[0], SOURCES[1], SOURCES[2], SOURCES[3], SOURCES[4]]), group_name: '', guardian: '', consent: true, last_contacted: null }
+    const n = sim.length + 1, a = r()
+    const p: Person = { id: `sample-${n}`, first_name: pick(F), last_name: surname, phone: `000 ${String(1000 + n * 7).slice(-3)} ${String(10000 + n * 37).slice(-4)}`, email: '', area, age_band: AGES[a < .2 ? 0 : a < .29 ? 1 : a < .52 ? 2 : a < .83 ? 3 : 4][0], household: house, status, stage: 'done', first_visit: first, joined_on: null, source: pick([SOURCES[0], SOURCES[0], SOURCES[0], SOURCES[1], SOURCES[2], SOURCES[3], SOURCES[4]]), group_name: '', guardian: '', consent: true, last_contacted: null }
     if (p.age_band === 'child' || p.age_band === 'teen') p.guardian = 'Sample guardian'
     const o = { p, chance, first, stop: 1e9, visits: 0, week }; sim.push(o); out.people.push(p); return o
   }
@@ -31,13 +31,15 @@ export function sampleData(t = now()): Snapshot {
     }
     const mood = [.97, 1.03, 1, .94, 1.05, 1.02][w % 6] * (w % 17 === 11 ? .84 : 1)
     for (const o of sim) if (o.week === w || (o.first < d && w < o.stop && r() < o.chance * mood)) {
-      o.visits++; const m = Math.round(47 + (r() + r() + r() - 1.5) * 16)
-      out.checkins.push({ service_id: id, person_id: o.p.id, checked_in_at: `${d}T0${m > 59 ? 7 : 6}:${String(((m % 60) + 60) % 60).padStart(2, '0')}:00Z` })
+      o.visits++; if (o.p.status !== 'visitor') out.services[w].extra_count++
+      const m = Math.round(47 + (r() + r() + r() - 1.5) * 16)
+      if (o.p.status === 'visitor') out.checkins.push({ service_id: id, person_id: o.p.id, checked_in_at: `${d}T0${m > 59 ? 7 : 6}:${String(((m % 60) + 60) % 60).padStart(2, '0')}:00Z` })
       if (o.visits === 4 && o.p.status === 'visitor') o.p.status = 'regular'
       if (o.visits === 10 && o.p.status === 'regular' && o.week >= 0 && r() < .6) { o.p.status = 'member'; o.p.joined_on = d; o.p.stage = 'done'; if (r() < .7) o.p.group_name = pick(G) }
     }
   })
-  out.services.push({ id: 'service-open', name: 'Midweek gathering', type: 'midweek', service_date: t, start_time: new Date(Date.now() + 10 * 6e4).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }), venue: '', is_open: true, extra_count: 0 })
-  sim.filter(o => o.p.group_name && o.stop > W).slice(0, 46).forEach((o, i) => { if (i % 4) out.checkins.push({ service_id: 'service-open', person_id: o.p.id, checked_in_at: new Date(Date.now() - (50 - i) * 45000).toISOString() }) })
+  out.services.push({ id: 'service-open', name: 'Midweek gathering', type: 'midweek', service_date: t, start_time: new Date(Date.now() + 10 * 6e4).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }), venue: '', is_open: true, extra_count: 31 })
+  const now7 = sim.filter(o => o.p.status === 'visitor' && o.chance > .5).slice(-5); for (let i = 0; i < 2; i++) { const o = add('visitor', t, 0, W); o.p.stage = 'new'; now7.push(o) }
+  now7.forEach((o, i) => out.checkins.push({ service_id: 'service-open', person_id: o.p.id, checked_in_at: new Date(Date.now() - (8 - i) * 70000).toISOString() }))
   return out
 }
